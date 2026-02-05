@@ -1,0 +1,244 @@
+// Decaf feature tour program.
+// Demonstrates: 
+//   global vars, functions, classes, inheritance, interfaces,
+//   arrays (incl. array-of-arrays), dynamic allocation (New/NewArray),
+//   control flow (if/else, while, for, break, return), operators,
+//   this, method calls, upcasting to parent + interface, null,
+//   ReadInteger/ReadLine, and scoping/shadowing.
+
+
+// ---------- Global declarations ----------
+int gCounter;          // global int
+bool gDebug;           // global bool
+string gBanner;        // global string
+
+
+// ---------- Interface ----------
+interface Describable {
+    string Describe();
+}
+
+
+// ---------- Classes ----------
+class Animal implements Describable {
+    int age;
+    string name;
+
+    void Init(string n, int a) {
+        // accessing fields with implicit "this" (optional)
+        name = n;
+        age = a;
+    }
+
+    int GetAge() { return age; }
+
+    void Birthday() {
+        age = age + 1;
+    }
+
+    // Interface method
+    string Describe() {
+        // String ops are limited; we just return a constant here.
+        return "Animal";
+    }
+
+    void Speak() {
+        Print("Animal noise");
+    }
+
+    void DebugPrint() {
+        if (gDebug) {
+            Print("Debug: in Animal.DebugPrint()");
+        } else {
+            Print("Debug off");
+        }
+    }
+}
+
+class Dog extends Animal {
+    int tricks;
+
+    void InitDog(string n, int a, int t) {
+        // "this" is valid only in class scope
+        this.Init(n, a);
+        tricks = t;
+    }
+
+    // Override: same signature required
+    void Speak() {
+        Print("Woof");
+    }
+
+    // Override interface method through inheritance path
+    string Describe() { return "Dog"; }
+
+    int GetTricks() { return tricks; }
+}
+
+
+// ---------- Global functions ----------
+int AbsInt(int x) {
+    if (x < 0) return -x;
+    else return x;
+}
+
+int SumArray(int[] a) {
+    int i;
+    int s;
+    i = 0;
+    s = 0;
+
+    // while + array indexing + length()
+    while (i < a.length()) {
+        s = s + a[i];
+        i = i + 1;
+    }
+    return s;
+}
+
+void FillTriangular(int[][] m) {
+    int r;
+    int c;
+
+    // for loops; note: Decaf's && and || do not short-circuit
+    for (r = 0; r < m.length(); r = r + 1) {
+        for (c = 0; c < m[r].length(); c = c + 1) {
+            if (c <= r) m[r][c] = 1;
+            else m[r][c] = 0;
+        }
+    }
+}
+
+void PrintBoolTable(bool a, bool b) {
+    // logical ops (no short-circuit), equality, parentheses precedence
+    Print(a && b);
+    Print(a || b);
+    Print(!(a && b));
+    Print((a == b));
+    Print((a != b));
+}
+
+void ScopeDemo(int x) {
+    // parameters are in a separate scope from locals; locals can shadow
+    int y;
+    y = x + 1;
+
+    {
+        // nested scope shadows outer y
+        int y;
+        y = 999;
+        Print(y);
+    }
+
+    Print(y);
+}
+
+void DescribeTwice(Describable d) {
+    // interface-typed parameter + method call
+    Print(d.Describe());
+    Print(d.Describe());
+}
+
+
+// ---------- Entry point ----------
+void main() {  // required global main(): void, no args
+    int n;
+    int i;
+    int[] a;
+    int[][] mat;
+
+    Animal baseRef;
+    Dog d;
+    Describable id;     // interface upcast
+    Animal maybeNull;
+
+    gDebug = true;
+    gBanner = "Decaf demo";
+
+    Print(gBanner);
+
+    Print("Enter an integer N (>0):");
+    n = ReadInteger();  // built-in
+
+    // Show runtime check idea: NewArray requires strictly positive size
+    if (n <= 0) {
+        Print("N must be > 0; using N=5 instead");
+        n = 5;
+    }
+
+    // Allocate and fill an int array
+    a = NewArray(n, int);    // NewArray(Expr, Type)
+    for (i = 0; i < a.length(); i = i + 1) {
+        // arithmetic, assignment, indexing
+        a[i] = i * i;
+    }
+
+    Print("Sum of squares:");
+    Print(SumArray(a));
+
+    // Array shallow copy (reference copy)
+    {
+        int[] b;
+        b = a;
+        b[0] = 123;
+        Print("After shallow copy update, a[0] is:");
+        Print(a[0]);
+    }
+
+    // 2D array (array of arrays)
+    mat = NewArray(4, int[]);
+    for (i = 0; i < mat.length(); i = i + 1) {
+        mat[i] = NewArray(4, int);
+    }
+    FillTriangular(mat);
+    Print("mat[3][0], mat[3][3]:");
+    Print(mat[3][0]);
+    Print(mat[3][3]);
+
+    // Classes, New, method calls
+    d = New(Dog);                 // New(className)
+    d.InitDog("Fido", 3, 7);
+    d.Speak();                    // dynamic dispatch on Dog
+    d.Birthday();
+    Print("Dog age:");
+    Print(d.GetAge());
+    Print("Dog tricks:");
+    Print(d.GetTricks());
+
+    // Upcasting to parent type (subclass compatible with parent)
+    baseRef = d;
+    baseRef.Speak();              // still calls Dog.Speak() due to dynamic dispatch
+
+    // Upcasting to interface type
+    id = d;
+    DescribeTwice(id);
+
+    // null compatibility with named types
+    maybeNull = null;
+    Print(maybeNull == null);
+
+    // Control flow: break inside loop only
+    i = 0;
+    while (true) {
+        if (i >= 3) break;
+        Print("loop i:");
+        Print(i);
+        i = i + 1;
+    }
+
+    // Booleans and operators
+    Print("Bool table for true/false:");
+    PrintBoolTable(true, false);
+
+    // Scope/shadowing demo
+    ScopeDemo(10);
+
+    // ReadLine (string input)
+    Print("Type a line and press Enter:");
+    {
+        string line;
+        line = ReadLine();
+        Print("You typed:");
+        Print(line);
+    }
+}

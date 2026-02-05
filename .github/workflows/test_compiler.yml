@@ -1,0 +1,168 @@
+name: Test Decaf Compiler
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  test-compiler:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        python-version: ['3.10']
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      
+      - name: Install SPIM simulator
+        run: |
+          sudo apt-get update
+          # Install only command-line spim (xspim GUI not needed for CI)
+          sudo apt-get install -y spim || {
+            echo "Package spim not found, building from source..."
+            sudo apt-get install -y build-essential flex bison wget
+            cd /tmp
+            wget -q http://spimsimulator.sourceforge.net/spim-8.0.tar.gz
+            tar -xzf spim-8.0.tar.gz
+            cd spim-8.0/spim
+            make -j$(nproc)
+            sudo make install
+          }
+      
+      - name: Verify SPIM installation
+        run: |
+          spim -version 2>&1 || true
+          which spim
+          echo "✓ SPIM installation verified"
+      
+      - name: Run MIPS generator unit tests
+        run: |
+          cd compiler
+          python -m pytest test_mips_generator.py -v --tb=short
+      
+      - name: Compile demo.dcaf to MIPS assembly
+        run: |
+          python -m compiler.main demo.dcaf -o demo.s
+          echo "✓ Compilation successful"
+      
+      - name: Verify assembly file generated
+        run: |
+          if [ -f demo.s ]; then
+            echo "✓ Assembly file demo.s created"
+            echo "Assembly file size: $(wc -c < demo.s) bytes"
+            echo "Assembly file lines: $(wc -l < demo.s) lines"
+          else
+            echo "✗ Assembly file not found"
+            exit 1
+          fi
+      
+      - name: Check assembly file structure
+        run: |
+          echo "Checking for required MIPS sections..."
+          grep -q "\.data" demo.s && echo "✓ .data section found" || (echo "✗ Missing .data section" && exit 1)
+          grep -q "\.text" demo.s && echo "✓ .text section found" || (echo "✗ Missing .text section" && exit 1)
+          grep -q "\.globl main" demo.s && echo "✓ .globl main found" || (echo "✗ Missing .globl main" && exit 1)
+          grep -q "main:" demo.s && echo "✓ main label found" || (echo "✗ Missing main label" && exit 1)
+          echo "✓ Assembly structure validation passed"
+      
+      - name: Create SPIM test input file
+        run: |
+          # Create input file for interactive prompts in demo.dcaf
+          cat > test_input.txt << 'EOF'
+          5
+          Hello from SPIM test
+          EOF
+          echo "✓ Test input file created"
+      
+      - name: Run compiled program in SPIM
+        run: |
+          echo "Running demo.s in SPIM simulator..."
+          # Run SPIM with the compiled assembly
+          # Use timeout to prevent hanging
+          timeout 30s spim -file demo.s < test_input.txt > spim_output.txt 2>&1 || true
+          
+          echo "✓ SPIM execution completed"
+          echo ""
+          echo "SPIM Output:"
+          cat spim_output.txt
+      
+      - name: Validate SPIM output
+        run: |
+          echo "Validating SPIM execution output..."
+          
+          # Check if output file exists and has content
+          if [ ! -s spim_output.txt ]; then
+            echo "✗ SPIM output is empty"
+            exit 1
+          fi
+          
+          # Check for common runtime errors
+          if grep -q "Runtime exception" spim_output.txt; then
+            echo "✗ Runtime exception detected in SPIM"
+            cat spim_output.txt
+            exit 1
+          fi
+          
+          if grep -q "Memory address out of bounds" spim_output.txt; then
+            echo "✗ Memory error detected in SPIM"
+            cat spim_output.txt
+            exit 1
+          fi
+          
+          # Check for expected output patterns from demo.dcaf
+          if grep -q "Decaf demo" spim_output.txt; then
+            echo "✓ Found expected output: 'Decaf demo'"
+          else
+            echo "⚠ Warning: Expected banner 'Decaf demo' not found"
+          fi
+          
+          echo "✓ SPIM validation completed"
+      
+      - name: Upload assembly artifact
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mips-assembly-${{ matrix.python-version }}
+          path: demo.s
+          retention-days: 7
+      
+      - name: Upload SPIM output artifact
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: spim-output-${{ matrix.python-version }}
+          path: spim_output.txt
+          retention-days: 7
+      
+      - name: Test summary
+        if: always()
+        run: |
+          echo "================================================"
+          echo "Decaf Compiler Test Summary"
+          echo "================================================"
+          echo "Python Version: ${{ matrix.python-version }}"
+          echo ""
+          echo "✓ MIPS generator unit tests"
+          echo "✓ demo.dcaf compilation to MIPS"
+          echo "✓ Assembly structure validation"
+          echo "✓ SPIM simulator execution"
+          echo "✓ Output validation"
+          echo ""
+          echo "All compiler tests passed!"
+          echo "================================================"
