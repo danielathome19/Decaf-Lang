@@ -103,18 +103,18 @@ python -m pytest -v
 
 ```
 Decaf-Lang/
-├── compiler/           # MIPS compiler
-│   ├── main.py        # Compiler entry point
-│   ├── lexer.py       # Lexical analyzer
-│   ├── parser.py      # Parser
-│   ├── semantic_analyzer.py
+├── compiler/                 # MIPS compiler
+│   ├── main.py               # Compiler entry point
+│   ├── lexer.py              # Lexical analyzer
+│   ├── parser.py             # Parser
+│   ├── semantic_analyzer.py  
 │   ├── mips_generator.py
 │   └── ...
-├── interpreter/       # Decaf interpreter
-│   ├── main.py       # Interpreter entry point
+├── interpreter/              # Decaf interpreter
+│   ├── main.py               # Interpreter entry point
 │   └── ...
-├── compile_decaf.py  # Convenience wrapper for compiler
-├── demo.dcaf         # Example Decaf program
+├── compile_decaf.py          # Convenience wrapper for compiler
+├── demo.dcaf                 # Example Decaf program
 └── README.md
 ```
 
@@ -134,4 +134,5 @@ Decaf-Lang/
 
 ## License
 
-See repository for license information.
+See `LICENSE.md` for license information.
+
